@@ -1,0 +1,67 @@
+name: sync-loon-rules
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-loon-rules
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.12"
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked --all-groups
+
+      - name: Download and verify Mihomo
+        shell: bash
+        run: |
+          set -euo pipefail
+          mihomo_url="$(jq -r '.mihomo.url' config/build.json)"
+          mihomo_sha256="$(jq -r '.mihomo.sha256' config/build.json)"
+          archive="${RUNNER_TEMP}/mihomo.gz"
+          curl --fail --location --silent --show-error --retry 3 \
+            --proto '=https' --tlsv1.2 \
+            --output "${archive}" "${mihomo_url}"
+          echo "${mihomo_sha256}  ${archive}" | sha256sum --check -
+          gzip --decompress --stdout "${archive}" > "${RUNNER_TEMP}/mihomo"
+          chmod +x "${RUNNER_TEMP}/mihomo"
+          echo "MIHOMO_BIN=${RUNNER_TEMP}/mihomo" >> "${GITHUB_ENV}"
+
+      - name: Run tests
+        run: uv run pytest
+
+      - name: Build Loon rules
+        run: >-
+          uv run myclash-loon-rules
+          --base-url "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/dist"
+
+      - name: Commit generated rules
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dist
+          if git diff --cached --quiet; then
+            echo "No generated changes"
+            exit 0
+          fi
+          git commit -m "chore(rules): 同步上游 Loon 规则"
+          git push

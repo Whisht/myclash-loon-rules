@@ -1,0 +1,16 @@
+{
+  "upstream_url": "https://raw.githubusercontent.com/AIsouler/MyClash/main/Config/mihomoConfig.yaml",
+  "allowed_hosts": [
+    "raw.githubusercontent.com",
+    "fastly.jsdelivr.net",
+    "cdn.jsdelivr.net"
+  ],
+  "max_download_bytes": 67108864,
+  "download_timeout_seconds": 90,
+  "download_retries": 3,
+  "mihomo": {
+    "version": "1.19.34",
+    "url": "https://github.com/MetaCubeX/mihomo/releases/download/v1.19.34/mihomo-linux-amd64-v1-v1.19.34.gz",
+    "sha256": "0c07340a01408d033dda4088ea2a4c1e4d82aeed7b2f84f7c046e93b6ff3290c"
+  }
+}
